@@ -44,14 +44,17 @@ nav button.on{background:#0b5ed7}
 <body>
 <div id="splash"><div id="stars"></div><div id="count">3</div><div id="rocket"><div id="ship">🚀</div><div id="fire">🔥</div><div id="smoke">☁️☁️☁️</div></div><div>QuizNova</div></div>
 <h1>QuizNova 🚀</h1>
+<p id="status"></p>
 <main id="view"></main>
 <nav id="nav"></nav>
 <script>
+const API = 'https://quiznova-app-ibgu.onrender.com';
 const tg = Telegram.WebApp;
 tg.ready();
 tg.expand();
 const view = document.getElementById('view');
 const nav = document.getElementById('nav');
+const statusLine = document.getElementById('status');
 const user = tg.initDataUnsafe.user;
 if (tg.colorScheme === 'dark') document.documentElement.classList.add('dark');
 
@@ -67,6 +70,57 @@ try { mine = JSON.parse(localStorage.getItem('quizzes')) || []; } catch (e) {}
 function save(){
   try { localStorage.setItem('quizzes', JSON.stringify(mine)); }
   catch (e) { alert('Save nahi ho paya'); }
+}
+
+async function api(path, method = 'GET', body){
+  const res = await fetch(API + path, {
+    method,
+    headers: {'Content-Type':'application/json', 'X-Init-Data': tg.initData},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+
+let current = 'Home';
+let syncing = false;
+let again = false;
+async function sync(){
+  if (!tg.initData){
+    statusLine.textContent = 'Online save ke liye app Telegram mein kholo';
+    return;
+  }
+  if (syncing) { again = true; return; }
+  syncing = true;
+  statusLine.textContent = 'Sync ho raha hai...';
+  try {
+    // Jo quiz sirf phone mein hai, use upload karo
+    for (const quiz of mine.filter(x => !x.id)){
+      const row = await api('/quizzes', 'POST', {title:quiz.title, questions:quiz.questions});
+      quiz.id = row.id;
+      save();
+    }
+    const rows = await api('/quizzes');
+    mine = [...mine.filter(x => !x.id), ...rows];
+    save();
+    statusLine.textContent = 'Online save ✅';
+    if (current === 'My Quizzes' && view.querySelector('.card, p')) show(current);
+  } catch (e) {
+    statusLine.textContent = 'Sync nahi hua (' + e.message + '). Quiz phone mein safe hai.';
+  }
+  syncing = false;
+  if (again) { again = false; sync(); }
+}
+
+async function remove(quiz){
+  if (syncing) return alert('Sync chal raha hai, thoda ruko');
+  if (quiz.id){
+    try { await api('/quizzes/' + quiz.id, 'DELETE'); }
+    catch (e) { return alert('Delete nahi hua. Thodi der baad try karo.'); }
+  }
+  mine = mine.filter(x => quiz.id ? x.id !== quiz.id : x !== quiz);
+  save();
+  show('My Quizzes');
 }
 
 function add(tag, text, parent = view, cls = ''){
@@ -92,6 +146,9 @@ function play(quiz, i = 0, score = 0){
   if (i === quiz.questions.length){
     add('h2', 'Score: ' + score + ' / ' + i);
     button('Dobara khelo', () => play(quiz));
+    if (tg.initData) api('/scores', 'POST', {quiz_id: quiz.id || null, score})
+      .then(() => statusLine.textContent = 'Score save ✅')
+      .catch(() => statusLine.textContent = 'Score online save nahi hua');
     return;
   }
   const item = quiz.questions[i];
@@ -108,12 +165,12 @@ function play(quiz, i = 0, score = 0){
 
 function list(quizzes, canDelete){
   if (!quizzes.length) add('p', 'Abhi koi quiz nahi. Create ya Import se banao.');
-  quizzes.forEach((quiz, i) => {
+  quizzes.forEach(quiz => {
     const card = add('div', '', view, 'card');
     add('h3', quiz.title, card);
     add('p', quiz.questions.length + ' sawal', card);
     button('Khelo', () => play(quiz), card);
-    if (canDelete) button('Delete', () => { mine.splice(i, 1); save(); show('My Quizzes'); }, card);
+    if (canDelete) button('Delete', () => remove(quiz), card);
   });
 }
 
@@ -138,6 +195,7 @@ function create(){
     mine.push({title:title.value, questions});
     save();
     show('My Quizzes');
+    sync();
   });
 }
 
@@ -159,6 +217,7 @@ function importQuiz(){
     mine.push({title:title.value, questions});
     save();
     show('My Quizzes');
+    sync();
   });
 }
 
@@ -176,12 +235,14 @@ const tabs = {
 };
 
 function show(name){
+  current = name;
   view.textContent = '';
   tabs[name]();
   [...nav.children].forEach(b => b.className = b.textContent === name ? 'on' : '');
 }
 Object.keys(tabs).forEach(name => add('button', name, nav).onclick = () => show(name));
 show('Home');
+sync();
 
 [2,1,'GO!'].forEach((t, i) => setTimeout(() => document.getElementById('count').textContent = t, (i + 1) * 600));
 
