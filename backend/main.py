@@ -82,6 +82,18 @@ def create_quiz():
     return jsonify(rows[0]), 201
 
 
+@app.delete("/quizzes/<int:quiz_id>")
+def delete_quiz(quiz_id):
+    user = telegram_user()
+    owned = db("GET", "quizzes",
+               params={"id": f"eq.{quiz_id}", "owner_id": f"eq.{user['id']}"})
+    if not owned:
+        abort(404)
+    db("DELETE", "scores", params={"quiz_id": f"eq.{quiz_id}"})
+    db("DELETE", "quizzes", params={"id": f"eq.{quiz_id}"})
+    return jsonify(deleted=quiz_id)
+
+
 @app.post("/scores")
 def save_score():
     user = telegram_user()
