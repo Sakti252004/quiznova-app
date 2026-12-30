@@ -16,11 +16,33 @@ input,textarea{box-sizing:border-box;width:100%;padding:10px;margin:5px 0;border
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card)}
 nav button{flex:1;margin:0;padding:14px 2px;font-size:12px;background:none;color:var(--text);border-radius:0}
 nav button.on{background:var(--blue);color:#fff}
-#splash{position:fixed;inset:0;z-index:9;background:#0b5ed7;color:#fff;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:bold;transition:opacity .5s}
+#splash{position:fixed;inset:0;z-index:9;background:#0b5ed7;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;font-size:36px;font-weight:bold;transition:opacity .5s}
+#rocket{font-size:80px;line-height:1;animation:shake .1s linear infinite,fly 1.3s 1s cubic-bezier(.6,0,.9,.4) forwards}
+#ship{transform:rotate(-45deg)}
+#fire{font-size:40px;transform:rotate(180deg);opacity:0;animation:burn .3s .6s forwards}
+@keyframes shake{50%{margin-left:6px}}
+@keyframes burn{to{opacity:1}}
+@keyframes fly{to{transform:translateY(-100vh)}}
+#splash{background:linear-gradient(#020617,#0b2a6f 60%,#0b5ed7)}
+#stars{position:absolute;inset:0;background-image:radial-gradient(#fff 1px,transparent 2px),radial-gradient(#9cc7ff 1px,transparent 2px);background-size:70px 90px,110px 130px;background-position:0 0,40px 60px;animation:stars 3s linear forwards}
+#count{position:absolute;top:15%;font-size:72px}
+#rocket{position:relative;font-size:110px;animation:shake .1s linear infinite,fly 1.4s 1.8s cubic-bezier(.6,0,.9,.4) forwards}
+#fire{animation:burn .2s .6s forwards,flicker .15s .8s infinite alternate}
+#smoke{font-size:44px;opacity:0;animation:smoke 1.6s 1.4s forwards}
+@keyframes stars{to{background-position:0 500px,40px 400px}}
+@keyframes flicker{to{font-size:56px}}
+@keyframes smoke{40%{opacity:.9}to{opacity:0;transform:scale(3)}}
+body{background-image:linear-gradient(160deg,transparent 50%,rgba(47,127,232,.18));min-height:100vh}
+h1{font-size:34px;margin:8px 0}
+.card{box-shadow:0 8px 24px rgba(11,94,215,.18)}
+button{background:linear-gradient(135deg,#0b5ed7,#4d5bff)}
+button:active{transform:scale(.97)}
+nav button{background:none}
+nav button.on{background:#0b5ed7}
 </style>
 </head>
 <body>
-<div id="splash">🚀 QuizNova</div>
+<div id="splash"><div id="stars"></div><div id="count">3</div><div id="rocket"><div id="ship">🚀</div><div id="fire">🔥</div><div id="smoke">☁️☁️☁️</div></div><div>QuizNova</div></div>
 <h1>QuizNova 🚀</h1>
 <main id="view"></main>
 <nav id="nav"></nav>
@@ -161,11 +183,13 @@ function show(name){
 Object.keys(tabs).forEach(name => add('button', name, nav).onclick = () => show(name));
 show('Home');
 
+[2,1,'GO!'].forEach((t, i) => setTimeout(() => document.getElementById('count').textContent = t, (i + 1) * 600));
+
 setTimeout(() => {
   const s = document.getElementById('splash');
   s.style.opacity = 0;
   setTimeout(() => s.remove(), 500);
-}, 1500);
+}, 3200);
 </script>
 </body>
 </html>
